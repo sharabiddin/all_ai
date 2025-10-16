@@ -13,6 +13,21 @@ jobs:
     - name: Checkout code
       uses: actions/checkout@v4
       
+    - name: Setup WARP tunnel for IPv6
+      uses: fscarmen/warp-on-actions@v1.0
+      with:
+        stack: dual
+      
+    - name: Test IPv6 connectivity
+      run: |
+        echo "🧪 Testing IPv6 connectivity..."
+        echo "Current IP addresses:"
+        ip addr show || true
+        echo "Testing IPv6 connectivity:"
+        curl -6 --connect-timeout 10 https://ifconfig.co || echo "⚠️ IPv6 test failed"
+        ping6 -c 3 -W 5 ipv6.google.com || echo "⚠️ IPv6 ping failed"
+        echo "✅ WARP tunnel setup completed"
+      
     - name: Deploy to server
       env:
         SERVER_IP: ${{ secrets.SERVER_IP }}
@@ -22,8 +37,21 @@ jobs:
         # Install sshpass
         sudo apt-get update && sudo apt-get install -y sshpass
         
+        # Prepare IPv6 address format
+        if [[ "$SERVER_IP" == *":"* ]]; then
+          SERVER_HOST="[$SERVER_IP]"
+          echo "🌐 Using IPv6 address: $SERVER_HOST"
+        else
+          SERVER_HOST="$SERVER_IP"
+          echo "🌐 Using IPv4 address: $SERVER_HOST"
+        fi
+        
+        # Test SSH connectivity
+        echo "🔐 Testing SSH connection..."
+        sshpass -p "$SERVER_PASSWORD" ssh -o StrictHostKeyChecking=no -o ConnectTimeout=30 "$SERVER_USER@$SERVER_HOST" 'echo "✅ SSH connection successful"'
+        
         # Deploy to server
-        sshpass -p "$SERVER_PASSWORD" ssh -o StrictHostKeyChecking=no "$SERVER_USER@$SERVER_IP" '
+        sshpass -p "$SERVER_PASSWORD" ssh -o StrictHostKeyChecking=no "$SERVER_USER@$SERVER_HOST" '
           # Update system
           sudo apt update
           sudo apt install -y git docker.io docker-compose
@@ -57,13 +85,26 @@ jobs:
       run: |
         sleep 60
         
-        # Check if API is responding
-        if curl -s http://$SERVER_IP:11434/api/tags; then
-          echo "✅ API is healthy"
+        # Prepare API URL format
+        if [[ "$SERVER_IP" == *":"* ]]; then
+          API_URL="http://[$SERVER_IP]:11434"
+          WEB_URL="http://[$SERVER_IP]:8080"
+          echo "🌐 Using IPv6 URLs"
         else
-          echo "⚠️ API check failed - may still be starting"
+          API_URL="http://$SERVER_IP:11434"
+          WEB_URL="http://$SERVER_IP:8080"
+          echo "🌐 Using IPv4 URLs"
         fi
         
+        # Check if API is responding
+        echo "🔍 Testing API connectivity..."
+        if curl -s --connect-timeout 10 "$API_URL/api/tags"; then
+          echo "✅ API is healthy and responding"
+        else
+          echo "⚠️ API check failed - may still be starting up"
+        fi
+        
+        echo ""
         echo "🌐 Access your deployment:"
-        echo "API: http://$SERVER_IP:11434"
-        echo "Web UI: http://$SERVER_IP:8080"
+        echo "API: $API_URL"
+        echo "Web UI: $WEB_URL"
