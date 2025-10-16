@@ -14,9 +14,22 @@ jobs:
       uses: actions/checkout@v4
       
     - name: Setup WARP tunnel for IPv6
-      uses: fscarmen/warp-on-actions@v1.0
-      with:
-        stack: dual
+      run: |
+        # Install WARP
+        curl -fsSL https://pkg.cloudflareclient.com/pubkey.gpg | sudo gpg --yes --dearmor --output /usr/share/keyrings/cloudflare-warp-archive-keyring.gpg
+        echo "deb [arch=amd64 signed-by=/usr/share/keyrings/cloudflare-warp-archive-keyring.gpg] https://pkg.cloudflareclient.com/ $(lsb_release -cs) main" | sudo tee /etc/apt/sources.list.d/cloudflare-client.list
+        sudo apt-get update && sudo apt-get install -y cloudflare-warp
+        
+        # Register and connect WARP
+        echo "🔧 Setting up WARP..."
+        warp-cli registration new
+        warp-cli connect
+        
+        # Wait for connection
+        sleep 10
+        
+        # Verify connection
+        warp-cli status
       
     - name: Test IPv6 connectivity
       run: |
