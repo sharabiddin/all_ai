@@ -47,7 +47,7 @@ services:
       "
 
   ollama-webui:
-    image: ghcr.io/open-webui/open-webui:main
+    image: openwebui/open-webui:main
     container_name: ollama-webui
     restart: unless-stopped
     ports:
