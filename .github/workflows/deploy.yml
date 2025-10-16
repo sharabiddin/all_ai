@@ -25,11 +25,11 @@ jobs:
         # Detect if IPv6 and set appropriate flags
         if [[ "$SERVER_IP" == *":"* ]]; then
           echo "🌐 Detected IPv6 address: $SERVER_IP"
-          SSH_FLAGS="-6"
+          SSH_TARGET="$SERVER_USER@[$SERVER_IP]"
           URL_FORMAT="[$SERVER_IP]"
         else
           echo "🌐 Detected IPv4 address: $SERVER_IP"
-          SSH_FLAGS=""
+          SSH_TARGET="$SERVER_USER@$SERVER_IP"
           URL_FORMAT="$SERVER_IP"
         fi
         # Create deployment script
@@ -66,8 +66,8 @@ jobs:
         EOF
         
         # Copy and execute deployment script on server
-        sshpass -p "$SERVER_PASSWORD" scp -o StrictHostKeyChecking=no $SSH_FLAGS deploy_remote.sh $SERVER_USER@"$SERVER_IP":/tmp/
-        sshpass -p "$SERVER_PASSWORD" ssh -o StrictHostKeyChecking=no $SSH_FLAGS $SERVER_USER@"$SERVER_IP" 'chmod +x /tmp/deploy_remote.sh && /tmp/deploy_remote.sh'
+        sshpass -p "$SERVER_PASSWORD" scp -o StrictHostKeyChecking=no deploy_remote.sh "$SSH_TARGET":/tmp/
+        sshpass -p "$SERVER_PASSWORD" ssh -o StrictHostKeyChecking=no "$SSH_TARGET" 'chmod +x /tmp/deploy_remote.sh && /tmp/deploy_remote.sh'
         
     - name: Health Check
       env:
@@ -78,11 +78,11 @@ jobs:
         # Detect IP version and set format
         if [[ "$SERVER_IP" == *":"* ]]; then
           echo "🌐 Using IPv6 format for health checks"
-          SSH_FLAGS="-6"
+          SSH_TARGET="$SERVER_USER@[$SERVER_IP]"
           URL_FORMAT="[$SERVER_IP]"
         else
           echo "🌐 Using IPv4 format for health checks"
-          SSH_FLAGS=""
+          SSH_TARGET="$SERVER_USER@$SERVER_IP"
           URL_FORMAT="$SERVER_IP"
         fi
         
@@ -92,7 +92,7 @@ jobs:
         sleep 60
         
         # Check if services are running on server
-        sshpass -p "$SERVER_PASSWORD" ssh -o StrictHostKeyChecking=no $SSH_FLAGS $SERVER_USER@"$SERVER_IP" '
+        sshpass -p "$SERVER_PASSWORD" ssh -o StrictHostKeyChecking=no "$SSH_TARGET" '
           echo "📊 Docker container status:"
           docker ps
           
