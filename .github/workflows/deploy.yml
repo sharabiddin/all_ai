@@ -75,25 +75,24 @@ jobs:
         
         # Prepare IPv6 address format
         if [[ "$SERVER_IP" == *":"* ]]; then
-          SERVER_HOST="[$SERVER_IP]"
-          echo "🌐 Using IPv6 address: $SERVER_HOST"
+          # SSH doesn't need brackets, but URLs do
+          SERVER_HOST="$SERVER_IP"
+          URL_HOST="[$SERVER_IP]"
+          echo "🌐 Using IPv6 address: $SERVER_IP"
           
           # Test IPv6 connectivity to server first
           echo "🔍 Testing direct IPv6 connectivity..."
           ping6 -c 3 -W 5 "$SERVER_IP" || echo "⚠️ Direct ping6 failed"
           
-          # Try to resolve the address
-          echo "🔍 Testing IPv6 resolution..."
-          nslookup "$SERVER_IP" || echo "⚠️ nslookup failed"
-          
         else
           SERVER_HOST="$SERVER_IP"
-          echo "🌐 Using IPv4 address: $SERVER_HOST"
+          URL_HOST="$SERVER_IP"
+          echo "🌐 Using IPv4 address: $SERVER_IP"
         fi
         
-        # Test SSH connectivity with verbose output
+        # Test SSH connectivity
         echo "🔐 Testing SSH connection..."
-        sshpass -p "$SERVER_PASSWORD" ssh -vvv -o StrictHostKeyChecking=no -o ConnectTimeout=30 -o AddressFamily=inet6 "$SERVER_USER@$SERVER_HOST" 'echo "✅ SSH connection successful"' || echo "⚠️ SSH test failed, continuing with deployment"
+        sshpass -p "$SERVER_PASSWORD" ssh -o StrictHostKeyChecking=no -o ConnectTimeout=30 -o AddressFamily=inet6 "$SERVER_USER@$SERVER_HOST" 'echo "✅ SSH connection successful"' || echo "⚠️ SSH test failed, continuing with deployment"
         
         # Deploy to server
         sshpass -p "$SERVER_PASSWORD" ssh -o StrictHostKeyChecking=no "$SERVER_USER@$SERVER_HOST" '
