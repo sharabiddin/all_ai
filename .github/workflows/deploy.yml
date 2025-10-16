@@ -13,8 +13,18 @@ jobs:
     - name: Checkout code
       uses: actions/checkout@v4
       
-    - name: Install sshpass
-      run: sudo apt-get update && sudo apt-get install -y sshpass
+    - name: Install dependencies and setup IPv6
+      run: |
+        sudo apt-get update && sudo apt-get install -y sshpass curl
+        
+        # Check IPv6 connectivity
+        echo "🔍 Checking IPv6 connectivity..."
+        if ping6 -c 1 google.com 2>/dev/null; then
+          echo "✅ IPv6 connectivity available"
+        else
+          echo "❌ IPv6 connectivity not available on GitHub Actions runner"
+          echo "ℹ️  Will attempt connection anyway (server might be reachable)"
+        fi
         
     - name: Deploy to server
       env:

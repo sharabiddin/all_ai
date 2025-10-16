@@ -1,6 +1,13 @@
 #!/bin/bash
 
-echo "🚀 Deploying Ollama Docker Setup..."
+# Check if running from GitHub
+FROM_GITHUB=false
+if [[ "$1" == "--from-github" ]]; then
+    FROM_GITHUB=true
+    echo "🌐 Deploying directly from GitHub..."
+else
+    echo "🚀 Deploying Ollama Docker Setup..."
+fi
 
 # Colors for output
 RED='\033[0;31m'
@@ -26,6 +33,20 @@ if [[ $EUID -eq 0 ]]; then
     print_warning "Running as root user"
 else
     print_status "Running as non-root user (recommended)"
+fi
+
+# Clone repository if running from GitHub
+if [[ "$FROM_GITHUB" == true ]]; then
+    print_status "Cloning repository from GitHub..."
+    if [ ! -d "/opt/ollama-docker" ]; then
+        sudo mkdir -p /opt/ollama-docker
+        sudo chown -R $USER:$USER /opt/ollama-docker
+        git clone https://github.com/sharabiddin/all_ai.git /opt/ollama-docker
+        cd /opt/ollama-docker
+    else
+        cd /opt/ollama-docker
+        git pull origin main
+    fi
 fi
 
 # Update system packages

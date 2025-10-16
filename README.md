@@ -9,11 +9,34 @@ A Docker-based Ollama setup optimized for servers with 4GB RAM and 100GB storage
 - Docker and Docker Compose
 - Git
 
-### Deployment Steps
+### IPv6 Server Deployment (Recommended)
+
+**Option 1: Direct deployment from GitHub (IPv6 servers)**
+```bash
+# SSH to your IPv6 server
+ssh user@[your-ipv6-address]
+
+# Deploy directly from GitHub
+curl -fsSL https://raw.githubusercontent.com/sharabiddin/all_ai/main/deploy.sh | bash -s -- --from-github
+```
+
+**Option 2: Manual clone and deploy**
+```bash
+# SSH to your server
+ssh user@[your-ipv6-address]
+
+# Clone and deploy
+git clone https://github.com/sharabiddin/all_ai.git /opt/ollama-docker
+cd /opt/ollama-docker
+chmod +x deploy.sh
+./deploy.sh
+```
+
+### IPv4 Server Deployment
 
 1. **Clone the repository:**
    ```bash
-   git clone <your-repo-url>
+   git clone https://github.com/sharabiddin/all_ai.git
    cd all_ai
    ```
 
@@ -26,6 +49,8 @@ A Docker-based Ollama setup optimized for servers with 4GB RAM and 100GB storage
 3. **Access the interfaces:**
    - **IPv4**: http://your-server-ip:11434 and http://your-server-ip:8080
    - **IPv6**: http://[your-ipv6-address]:11434 and http://[your-ipv6-address]:8080
+
+> **📝 Note**: GitHub Actions has limited IPv6 support, so for IPv6 servers, use the direct deployment methods above instead of the automated GitHub workflow.
 
 ## 💻 Local Development
 
