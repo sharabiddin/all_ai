@@ -22,7 +22,7 @@ jobs:
         
         # Register and connect WARP
         echo "🔧 Setting up WARP..."
-        warp-cli registration new
+        warp-cli registration new --accept-tos
         warp-cli connect
         
         # Wait for connection
