@@ -128,32 +128,43 @@ jobs:
           if ! command -v warp-cli &> /dev/null; then
             curl -fsSL https://pkg.cloudflareclient.com/pubkey.gpg | sudo gpg --yes --dearmor --output /usr/share/keyrings/cloudflare-warp-archive-keyring.gpg
             echo "deb [arch=amd64 signed-by=/usr/share/keyrings/cloudflare-warp-archive-keyring.gpg] https://pkg.cloudflareclient.com/ $(lsb_release -cs) main" | sudo tee /etc/apt/sources.list.d/cloudflare-client.list
-            sudo apt-get update && sudo apt-get install -y cloudflare-warp
+            sudo apt-get update && sudo apt-get install -y cloudflare-warp expect
           fi
           
-          # Register and connect WARP if not already connected
+          # Ensure WARP service is running
+          sudo systemctl start warp-svc
+          sudo systemctl enable warp-svc
+          sleep 5
+          
+          # Check current WARP status
+          echo "📊 Current WARP status:"
+          warp-cli status || echo "WARP not connected"
+          
+          # Register and connect WARP if not connected
           if ! warp-cli status | grep -q "Connected"; then
-            echo "🌐 Connecting to WARP..."
-            sudo systemctl start warp-svc
-            sudo systemctl enable warp-svc
-            sleep 5
-            warp-cli registration new || echo "Registration may already exist"
-            expect -c "
-            set timeout 30
-            spawn warp-cli connect
-            expect {
-              \"Do you want to continue?\" { send \"y\r\"; exp_continue }
-              \"Terms of Service\" { send \"y\r\"; exp_continue }
-              \"Privacy Policy\" { send \"y\r\"; exp_continue }
-              eof
-            }
-            " || echo "WARP connection attempt completed"
-            sleep 10
+            echo "🌐 Registering and connecting to WARP..."
+            
+            # Try registration (may already exist)
+            warp-cli registration delete || echo "No existing registration"
+            warp-cli registration new || echo "Registration failed"
+            
+            # Use a simpler method to connect
+            echo "y" | timeout 30 warp-cli connect || echo "Connect attempt finished"
+            sleep 15
+            
+            # Check status again
+            echo "📊 WARP status after connection attempt:"
+            warp-cli status
           fi
           
-          # Test connectivity
+          # Test connectivity with different methods
           echo "🧪 Testing connectivity..."
-          curl -s --connect-timeout 5 https://registry.ollama.ai || echo "Registry still unreachable"
+          echo "IPv4 test via WARP:"
+          curl -4 --connect-timeout 10 https://ipv4.icanhazip.com || echo "IPv4 via WARP failed"
+          echo "Registry test:"
+          curl -s --connect-timeout 10 https://registry.ollama.ai || echo "Registry still unreachable"
+          echo "DNS resolution test:"
+          nslookup registry.ollama.ai || echo "DNS resolution failed"
           
           # Stop any existing containers
           docker-compose down || true
