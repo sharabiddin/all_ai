@@ -146,13 +146,13 @@ jobs:
           # Configure Docker to use DNS64 resolvers
           echo "🐳 Configuring Docker for DNS64..."
           sudo mkdir -p /etc/docker
-          sudo tee /etc/docker/daemon.json << EOF
+          sudo tee /etc/docker/daemon.json > /dev/null << 'DOCKEREOF'
 {
   "dns": ["2606:4700:4700::64", "2606:4700:4700::6400", "2001:4860:4860::8888"],
   "ipv6": true,
   "fixed-cidr-v6": "2001:db8:1::/64"
 }
-EOF
+DOCKEREOF
           
           # Restart Docker to apply DNS configuration
           sudo systemctl restart docker
