@@ -13,57 +13,6 @@ jobs:
     - name: Checkout code
       uses: actions/checkout@v4
       
-    - name: Setup WARP tunnel for IPv6
-      run: |
-        # Install WARP
-        curl -fsSL https://pkg.cloudflareclient.com/pubkey.gpg | sudo gpg --yes --dearmor --output /usr/share/keyrings/cloudflare-warp-archive-keyring.gpg
-        echo "deb [arch=amd64 signed-by=/usr/share/keyrings/cloudflare-warp-archive-keyring.gpg] https://pkg.cloudflareclient.com/ $(lsb_release -cs) main" | sudo tee /etc/apt/sources.list.d/cloudflare-client.list
-        sudo apt-get update && sudo apt-get install -y cloudflare-warp
-        
-        # Register and connect WARP
-        echo "🔧 Setting up WARP..."
-        
-        # Start WARP service first
-        sudo systemctl start warp-svc
-        sudo systemctl enable warp-svc
-        sleep 5
-        
-        # Register with expect to handle TOS
-        sudo apt-get install -y expect
-        expect -c "
-        set timeout 30
-        spawn warp-cli registration new
-        expect {
-          \"Do you want to continue?\" { send \"y\r\"; exp_continue }
-          \"Terms of Service\" { send \"y\r\"; exp_continue }
-          \"Privacy Policy\" { send \"y\r\"; exp_continue }
-          eof
-        }
-        "
-        
-        # Connect to WARP
-        warp-cli connect || echo "Connect may have failed, continuing..."
-        
-        # Wait for connection
-        sleep 10
-        
-        # Verify connection
-        warp-cli status
-      
-    - name: Test IPv6 connectivity
-      run: |
-        echo "🧪 Testing IPv6 connectivity..."
-        echo "Current IP addresses:"
-        ip addr show || true
-        echo "Current routes:"
-        ip -6 route show || true
-        echo "DNS configuration:"
-        cat /etc/resolv.conf || true
-        echo "Testing IPv6 connectivity:"
-        curl -6 --connect-timeout 10 https://ifconfig.co || echo "⚠️ IPv6 test failed"
-        ping6 -c 3 -W 5 ipv6.google.com || echo "⚠️ IPv6 ping failed"
-        echo "✅ WARP tunnel setup completed"
-      
     - name: Deploy to server
       env:
         SERVER_IP: ${{ secrets.SERVER_IP }}
@@ -73,29 +22,12 @@ jobs:
         # Install sshpass
         sudo apt-get update && sudo apt-get install -y sshpass
         
-        # Prepare IPv6 address format
-        if [[ "$SERVER_IP" == *":"* ]]; then
-          # SSH doesn't need brackets, but URLs do
-          SERVER_HOST="$SERVER_IP"
-          URL_HOST="[$SERVER_IP]"
-          echo "🌐 Using IPv6 address: $SERVER_IP"
-          
-          # Test IPv6 connectivity to server first
-          echo "🔍 Testing direct IPv6 connectivity..."
-          ping6 -c 3 -W 5 "$SERVER_IP" || echo "⚠️ Direct ping6 failed"
-          
-        else
-          SERVER_HOST="$SERVER_IP"
-          URL_HOST="$SERVER_IP"
-          echo "🌐 Using IPv4 address: $SERVER_IP"
-        fi
-        
         # Test SSH connectivity
         echo "🔐 Testing SSH connection..."
-        sshpass -p "$SERVER_PASSWORD" ssh -o StrictHostKeyChecking=no -o ConnectTimeout=30 -o AddressFamily=inet6 "$SERVER_USER@$SERVER_HOST" 'echo "✅ SSH connection successful"' || echo "⚠️ SSH test failed, continuing with deployment"
+        sshpass -p "$SERVER_PASSWORD" ssh -o StrictHostKeyChecking=no -o ConnectTimeout=30 "$SERVER_USER@$SERVER_IP" 'echo "✅ SSH connection successful"'
         
         # Create deployment directory on server
-        sshpass -p "$SERVER_PASSWORD" ssh -o StrictHostKeyChecking=no "$SERVER_USER@$SERVER_HOST" '
+        sshpass -p "$SERVER_PASSWORD" ssh -o StrictHostKeyChecking=no "$SERVER_USER@$SERVER_IP" '
           # Update system
           sudo apt update
           sudo apt install -y docker.io docker-compose
@@ -112,54 +44,16 @@ jobs:
         
         # Copy files to server via SCP
         echo "📦 Copying project files to server..."
-        if [[ "$SERVER_IP" == *":"* ]]; then
-          # For IPv6, SCP needs brackets around the address
-          sshpass -p "$SERVER_PASSWORD" scp -o StrictHostKeyChecking=no -r ./* "$SERVER_USER@[$SERVER_IP]:/opt/ollama-docker/"
-        else
-          sshpass -p "$SERVER_PASSWORD" scp -o StrictHostKeyChecking=no -r ./* "$SERVER_USER@$SERVER_IP:/opt/ollama-docker/"
-        fi
+        sshpass -p "$SERVER_PASSWORD" scp -o StrictHostKeyChecking=no -r ./* "$SERVER_USER@$SERVER_IP:/opt/ollama-docker/"
         
         # Deploy on server
-        sshpass -p "$SERVER_PASSWORD" ssh -o StrictHostKeyChecking=no "$SERVER_USER@$SERVER_HOST" '
+        sshpass -p "$SERVER_PASSWORD" ssh -o StrictHostKeyChecking=no "$SERVER_USER@$SERVER_IP" '
           cd /opt/ollama-docker
-          
-          # Setup NAT64/DNS64 for IPv4 access from IPv6-only server
-          echo "🔧 Setting up NAT64/DNS64 for IPv4 connectivity..."
-          
-          # Backup original resolv.conf
-          sudo cp /etc/resolv.conf /etc/resolv.conf.backup
-          
-          # Configure DNS64 resolver (Cloudflare)
-          echo "# NAT64/DNS64 configuration for IPv4 access" | sudo tee /etc/resolv.conf
-          echo "nameserver 2606:4700:4700::64" | sudo tee -a /etc/resolv.conf
-          echo "nameserver 2606:4700:4700::6400" | sudo tee -a /etc/resolv.conf
-          echo "nameserver 2001:4860:4860::8888" | sudo tee -a /etc/resolv.conf
-          
-          # Test DNS64 resolution
-          echo "🧪 Testing DNS64 resolution..."
-          nslookup registry.ollama.ai || echo "DNS64 resolution failed"
-          
-          # Test IPv4 access via NAT64
-          echo "🌐 Testing IPv4 access via NAT64..."
-          curl -6 --connect-timeout 15 https://registry.ollama.ai || echo "NAT64 access failed"
-          
-          # Configure Docker to use DNS64 resolvers
-          echo "🐳 Configuring Docker for DNS64..."
-          sudo mkdir -p /etc/docker
-          echo "{" | sudo tee /etc/docker/daemon.json > /dev/null
-          echo "  \"dns\": [\"2606:4700:4700::64\", \"2606:4700:4700::6400\", \"2001:4860:4860::8888\"]," | sudo tee -a /etc/docker/daemon.json > /dev/null
-          echo "  \"ipv6\": true," | sudo tee -a /etc/docker/daemon.json > /dev/null
-          echo "  \"fixed-cidr-v6\": \"2001:db8:1::/64\"" | sudo tee -a /etc/docker/daemon.json > /dev/null
-          echo "}" | sudo tee -a /etc/docker/daemon.json > /dev/null
-          
-          # Restart Docker to apply DNS configuration
-          sudo systemctl restart docker
-          sleep 10
           
           # Stop any existing containers
           docker-compose down || true
           
-          # Start services with model downloader
+          # Start services
           docker-compose up -d
           
           echo "✅ Deployment completed"
@@ -168,25 +62,12 @@ jobs:
     - name: Health check
       env:
         SERVER_IP: ${{ secrets.SERVER_IP }}
-        SERVER_USER: ${{ secrets.SERVER_USER }}
-        SERVER_PASSWORD: ${{ secrets.SERVER_PASSWORD }}
       run: |
         sleep 60
         
-        # Prepare API URL format
-        if [[ "$SERVER_IP" == *":"* ]]; then
-          API_URL="http://[$SERVER_IP]:11434"
-          WEB_URL="http://[$SERVER_IP]:8080"
-          echo "🌐 Using IPv6 URLs"
-        else
-          API_URL="http://$SERVER_IP:11434"
-          WEB_URL="http://$SERVER_IP:8080"
-          echo "🌐 Using IPv4 URLs"
-        fi
-        
         # Check if API is responding
         echo "🔍 Testing API connectivity..."
-        if curl -s --connect-timeout 10 "$API_URL/api/tags"; then
+        if curl -s --connect-timeout 10 "http://$SERVER_IP:11434/api/tags"; then
           echo "✅ API is healthy and responding"
         else
           echo "⚠️ API check failed - may still be starting up"
@@ -194,5 +75,5 @@ jobs:
         
         echo ""
         echo "🌐 Access your deployment:"
-        echo "API: $API_URL"
-        echo "Web UI: $WEB_URL"
+        echo "API: http://$SERVER_IP:11434"
+        echo "Web UI: http://$SERVER_IP:8080"
