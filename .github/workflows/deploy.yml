@@ -123,48 +123,25 @@ jobs:
         sshpass -p "$SERVER_PASSWORD" ssh -o StrictHostKeyChecking=no "$SERVER_USER@$SERVER_HOST" '
           cd /opt/ollama-docker
           
-          # Install and setup WARP on server for IPv4 connectivity
-          echo "🔧 Setting up WARP on server..."
-          if ! command -v warp-cli &> /dev/null; then
-            curl -fsSL https://pkg.cloudflareclient.com/pubkey.gpg | sudo gpg --yes --dearmor --output /usr/share/keyrings/cloudflare-warp-archive-keyring.gpg
-            echo "deb [arch=amd64 signed-by=/usr/share/keyrings/cloudflare-warp-archive-keyring.gpg] https://pkg.cloudflareclient.com/ $(lsb_release -cs) main" | sudo tee /etc/apt/sources.list.d/cloudflare-client.list
-            sudo apt-get update && sudo apt-get install -y cloudflare-warp expect
-          fi
+          # Setup NAT64/DNS64 for IPv4 access from IPv6-only server
+          echo "🔧 Setting up NAT64/DNS64 for IPv4 connectivity..."
           
-          # Ensure WARP service is running
-          sudo systemctl start warp-svc
-          sudo systemctl enable warp-svc
-          sleep 5
+          # Backup original resolv.conf
+          sudo cp /etc/resolv.conf /etc/resolv.conf.backup
           
-          # Check current WARP status
-          echo "📊 Current WARP status:"
-          warp-cli status || echo "WARP not connected"
+          # Configure DNS64 resolver (Cloudflare)
+          echo "# NAT64/DNS64 configuration for IPv4 access" | sudo tee /etc/resolv.conf
+          echo "nameserver 2606:4700:4700::64" | sudo tee -a /etc/resolv.conf
+          echo "nameserver 2606:4700:4700::6400" | sudo tee -a /etc/resolv.conf
+          echo "nameserver 2001:4860:4860::8888" | sudo tee -a /etc/resolv.conf
           
-          # Register and connect WARP if not connected
-          if ! warp-cli status | grep -q "Connected"; then
-            echo "🌐 Registering and connecting to WARP..."
-            
-            # Try registration (may already exist)
-            warp-cli registration delete || echo "No existing registration"
-            warp-cli registration new || echo "Registration failed"
-            
-            # Use a simpler method to connect
-            echo "y" | timeout 30 warp-cli connect || echo "Connect attempt finished"
-            sleep 15
-            
-            # Check status again
-            echo "📊 WARP status after connection attempt:"
-            warp-cli status
-          fi
+          # Test DNS64 resolution
+          echo "🧪 Testing DNS64 resolution..."
+          nslookup registry.ollama.ai || echo "DNS64 resolution failed"
           
-          # Test connectivity with different methods
-          echo "🧪 Testing connectivity..."
-          echo "IPv4 test via WARP:"
-          curl -4 --connect-timeout 10 https://ipv4.icanhazip.com || echo "IPv4 via WARP failed"
-          echo "Registry test:"
-          curl -s --connect-timeout 10 https://registry.ollama.ai || echo "Registry still unreachable"
-          echo "DNS resolution test:"
-          nslookup registry.ollama.ai || echo "DNS resolution failed"
+          # Test IPv4 access via NAT64
+          echo "🌐 Testing IPv4 access via NAT64..."
+          curl -6 --connect-timeout 15 https://registry.ollama.ai || echo "NAT64 access failed"
           
           # Stop any existing containers
           docker-compose down || true
