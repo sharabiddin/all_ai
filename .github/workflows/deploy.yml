@@ -22,16 +22,27 @@ jobs:
         
         # Register and connect WARP
         echo "🔧 Setting up WARP..."
-        warp-cli registration new
         
-        # Accept TOS and connect using expect
+        # Start WARP service first
+        sudo systemctl start warp-svc
+        sudo systemctl enable warp-svc
+        sleep 5
+        
+        # Register with expect to handle TOS
         sudo apt-get install -y expect
         expect -c "
-        spawn warp-cli connect
-        expect \"Do you want to continue?\"
-        send \"y\r\"
-        expect eof
+        set timeout 30
+        spawn warp-cli registration new
+        expect {
+          \"Do you want to continue?\" { send \"y\r\"; exp_continue }
+          \"Terms of Service\" { send \"y\r\"; exp_continue }
+          \"Privacy Policy\" { send \"y\r\"; exp_continue }
+          eof
+        }
         "
+        
+        # Connect to WARP
+        warp-cli connect || echo "Connect may have failed, continuing..."
         
         # Wait for connection
         sleep 10
