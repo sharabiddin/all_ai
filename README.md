@@ -9,48 +9,43 @@ A Docker-based Ollama setup optimized for servers with 4GB RAM and 100GB storage
 - Docker and Docker Compose
 - Git
 
-### IPv6 Server Deployment (Recommended)
+### IPv6/IPv4 Server Deployment (Automated)
 
-**Option 1: Direct deployment from GitHub (IPv6 servers)**
+**🚀 One-Command Deployment (Recommended)**
 ```bash
-# SSH to your IPv6 server
-ssh user@[your-ipv6-address]
+# SSH to your server
+ssh user@[your-ipv6-address]  # or ssh user@your-ipv4-address
 
-# Deploy directly from GitHub
-curl -fsSL https://raw.githubusercontent.com/sharabiddin/all_ai/main/deploy.sh | bash -s -- --from-github
+# Deploy automatically from GitHub
+curl -fsSL https://raw.githubusercontent.com/sharabiddin/all_ai/main/deployment-command.sh | bash
 ```
 
-**Option 2: Manual clone and deploy**
+**📋 Manual Deployment (Alternative)**
 ```bash
 # SSH to your server
 ssh user@[your-ipv6-address]
 
-# Clone and deploy
-git clone https://github.com/sharabiddin/all_ai.git /opt/ollama-docker
-cd /opt/ollama-docker
-chmod +x deploy.sh
-./deploy.sh
+# Download, review, and execute
+curl -O https://raw.githubusercontent.com/sharabiddin/all_ai/main/deployment-command.sh
+chmod +x deployment-command.sh
+./deployment-command.sh
 ```
 
-### IPv4 Server Deployment
+### 🌐 Access Your Deployment
 
-1. **Clone the repository:**
-   ```bash
-   git clone https://github.com/sharabiddin/all_ai.git
-   cd all_ai
-   ```
+After deployment completes, access your Ollama setup:
+- **IPv4**: http://your-server-ip:11434 and http://your-server-ip:8080
+- **IPv6**: http://[your-ipv6-address]:11434 and http://[your-ipv6-address]:8080
 
-2. **Run deployment script:**
-   ```bash
-   chmod +x deploy.sh
-   ./deploy.sh
-   ```
+### 🤖 GitHub Actions Workflow
 
-3. **Access the interfaces:**
-   - **IPv4**: http://your-server-ip:11434 and http://your-server-ip:8080
-   - **IPv6**: http://[your-ipv6-address]:11434 and http://[your-ipv6-address]:8080
+The repository includes automated workflows that:
+- ✅ Validate Docker Compose configuration
+- ✅ Test deployment script syntax
+- ✅ Generate deployment instructions
+- ✅ Create ready-to-use deployment commands
 
-> **📝 Note**: GitHub Actions has limited IPv6 support, so for IPv6 servers, use the direct deployment methods above instead of the automated GitHub workflow.
+> **📝 Note**: Due to IPv6 limitations in GitHub Actions, the workflow creates deployment scripts that you run on your server, rather than trying to deploy directly.
 
 ## 💻 Local Development
 
