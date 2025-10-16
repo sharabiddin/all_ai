@@ -94,28 +94,34 @@ jobs:
         echo "🔐 Testing SSH connection..."
         sshpass -p "$SERVER_PASSWORD" ssh -o StrictHostKeyChecking=no -o ConnectTimeout=30 -o AddressFamily=inet6 "$SERVER_USER@$SERVER_HOST" 'echo "✅ SSH connection successful"' || echo "⚠️ SSH test failed, continuing with deployment"
         
-        # Deploy to server
+        # Create deployment directory on server
         sshpass -p "$SERVER_PASSWORD" ssh -o StrictHostKeyChecking=no "$SERVER_USER@$SERVER_HOST" '
           # Update system
           sudo apt update
-          sudo apt install -y git docker.io docker-compose
+          sudo apt install -y docker.io docker-compose
           
           # Start docker
           sudo systemctl start docker
           sudo systemctl enable docker
           sudo usermod -aG docker $USER
           
-          # Clone or update repo
-          if [ -d "/opt/ollama-docker" ]; then
-            cd /opt/ollama-docker && git pull origin main
-          else
-            sudo git clone https://github.com/${{ github.repository }}.git /opt/ollama-docker
-            sudo chown -R $USER:$USER /opt/ollama-docker
-            cd /opt/ollama-docker
-          fi
+          # Create deployment directory
+          sudo mkdir -p /opt/ollama-docker
+          sudo chown -R $USER:$USER /opt/ollama-docker
+        '
+        
+        # Copy files to server via SCP
+        echo "📦 Copying project files to server..."
+        sshpass -p "$SERVER_PASSWORD" scp -o StrictHostKeyChecking=no -r ./* "$SERVER_USER@$SERVER_HOST:/opt/ollama-docker/"
+        
+        # Deploy on server
+        sshpass -p "$SERVER_PASSWORD" ssh -o StrictHostKeyChecking=no "$SERVER_USER@$SERVER_HOST" '
+          cd /opt/ollama-docker
           
-          # Deploy
+          # Stop any existing containers
           docker-compose down || true
+          
+          # Start services
           docker-compose up -d
           
           echo "✅ Deployment completed"
