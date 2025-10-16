@@ -9,43 +9,30 @@ A Docker-based Ollama setup optimized for servers with 4GB RAM and 100GB storage
 - Docker and Docker Compose
 - Git
 
-### IPv6/IPv4 Server Deployment (Automated)
+## 🚀 Deployment
 
-**🚀 One-Command Deployment (Recommended)**
+### Automated (GitHub Actions)
+1. **Add GitHub Secrets:**
+   - `SERVER_IP` - Your server IP address
+   - `SERVER_USER` - Username (e.g., `root`)
+   - `SERVER_PASSWORD` - Server password
+
+2. **Push to main branch** - Deployment happens automatically!
+
+### Manual Deployment
 ```bash
-# SSH to your server
-ssh user@[your-ipv6-address]  # or ssh user@your-ipv4-address
-
-# Deploy automatically from GitHub
-curl -fsSL https://raw.githubusercontent.com/sharabiddin/all_ai/main/deployment-command.sh | bash
+# Clone and deploy
+git clone https://github.com/sharabiddin/all_ai.git
+cd all_ai
+chmod +x deploy.sh
+./deploy.sh
 ```
 
-**📋 Manual Deployment (Alternative)**
-```bash
-# SSH to your server
-ssh user@[your-ipv6-address]
+## 🌐 Access
 
-# Download, review, and execute
-curl -O https://raw.githubusercontent.com/sharabiddin/all_ai/main/deployment-command.sh
-chmod +x deployment-command.sh
-./deployment-command.sh
-```
-
-### 🌐 Access Your Deployment
-
-After deployment completes, access your Ollama setup:
-- **IPv4**: http://your-server-ip:11434 and http://your-server-ip:8080
-- **IPv6**: http://[your-ipv6-address]:11434 and http://[your-ipv6-address]:8080
-
-### 🤖 GitHub Actions Workflow
-
-The repository includes automated workflows that:
-- ✅ Validate Docker Compose configuration
-- ✅ Test deployment script syntax
-- ✅ Generate deployment instructions
-- ✅ Create ready-to-use deployment commands
-
-> **📝 Note**: Due to IPv6 limitations in GitHub Actions, the workflow creates deployment scripts that you run on your server, rather than trying to deploy directly.
+After deployment:
+- **API**: http://your-server-ip:11434
+- **Web UI**: http://your-server-ip:8080
 
 ## 💻 Local Development
 
