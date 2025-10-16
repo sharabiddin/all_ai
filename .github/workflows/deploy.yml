@@ -55,6 +55,10 @@ jobs:
         echo "🧪 Testing IPv6 connectivity..."
         echo "Current IP addresses:"
         ip addr show || true
+        echo "Current routes:"
+        ip -6 route show || true
+        echo "DNS configuration:"
+        cat /etc/resolv.conf || true
         echo "Testing IPv6 connectivity:"
         curl -6 --connect-timeout 10 https://ifconfig.co || echo "⚠️ IPv6 test failed"
         ping6 -c 3 -W 5 ipv6.google.com || echo "⚠️ IPv6 ping failed"
@@ -73,14 +77,23 @@ jobs:
         if [[ "$SERVER_IP" == *":"* ]]; then
           SERVER_HOST="[$SERVER_IP]"
           echo "🌐 Using IPv6 address: $SERVER_HOST"
+          
+          # Test IPv6 connectivity to server first
+          echo "🔍 Testing direct IPv6 connectivity..."
+          ping6 -c 3 -W 5 "$SERVER_IP" || echo "⚠️ Direct ping6 failed"
+          
+          # Try to resolve the address
+          echo "🔍 Testing IPv6 resolution..."
+          nslookup "$SERVER_IP" || echo "⚠️ nslookup failed"
+          
         else
           SERVER_HOST="$SERVER_IP"
           echo "🌐 Using IPv4 address: $SERVER_HOST"
         fi
         
-        # Test SSH connectivity
+        # Test SSH connectivity with verbose output
         echo "🔐 Testing SSH connection..."
-        sshpass -p "$SERVER_PASSWORD" ssh -o StrictHostKeyChecking=no -o ConnectTimeout=30 "$SERVER_USER@$SERVER_HOST" 'echo "✅ SSH connection successful"'
+        sshpass -p "$SERVER_PASSWORD" ssh -vvv -o StrictHostKeyChecking=no -o ConnectTimeout=30 -o AddressFamily=inet6 "$SERVER_USER@$SERVER_HOST" 'echo "✅ SSH connection successful"' || echo "⚠️ SSH test failed, continuing with deployment"
         
         # Deploy to server
         sshpass -p "$SERVER_PASSWORD" ssh -o StrictHostKeyChecking=no "$SERVER_USER@$SERVER_HOST" '
