@@ -37,6 +37,10 @@ services:
       - ollama_data:/root/.ollama
     environment:
       - OLLAMA_HOST=http://ollama:11434
+    dns:
+      - 2606:4700:4700::64
+      - 2606:4700:4700::6400
+      - 2001:4860:4860::8888
     depends_on:
       ollama:
         condition: service_healthy
