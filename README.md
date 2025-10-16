@@ -24,8 +24,8 @@ A Docker-based Ollama setup optimized for servers with 4GB RAM and 100GB storage
    ```
 
 3. **Access the interfaces:**
-   - Ollama API: http://your-server-ip:11434
-   - Web UI: http://your-server-ip:8080
+   - **IPv4**: http://your-server-ip:11434 and http://your-server-ip:8080
+   - **IPv6**: http://[your-ipv6-address]:11434 and http://[your-ipv6-address]:8080
 
 ## 💻 Local Development
 
@@ -60,11 +60,14 @@ docker exec ollama ollama pull gemma2:2b       # 1.6GB
 ### cURL Examples
 
 ```bash
-# List models
+# For IPv4
 curl -X GET http://your-server-ip:11434/api/tags
 
-# Generate text
-curl -X POST http://your-server-ip:11434/api/generate \
+# For IPv6 (note the brackets)
+curl -X GET http://[your-ipv6-address]:11434/api/tags
+
+# Generate text (IPv6 example)
+curl -X POST http://[your-ipv6-address]:11434/api/generate \
   -H "Content-Type: application/json" \
   -d '{
     "model": "qwen2.5:0.5b",
@@ -72,8 +75,8 @@ curl -X POST http://your-server-ip:11434/api/generate \
     "stream": false
   }'
 
-# Chat conversation
-curl -X POST http://your-server-ip:11434/api/chat \
+# Chat conversation (IPv6 example)
+curl -X POST http://[your-ipv6-address]:11434/api/chat \
   -H "Content-Type: application/json" \
   -d '{
     "model": "qwen2.5:0.5b",

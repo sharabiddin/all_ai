@@ -22,6 +22,16 @@ jobs:
         SERVER_USER: ${{ secrets.SERVER_USER }}
         SERVER_PASSWORD: ${{ secrets.SERVER_PASSWORD }}
       run: |
+        # Detect if IPv6 and set appropriate flags
+        if [[ "$SERVER_IP" == *":"* ]]; then
+          echo "🌐 Detected IPv6 address: $SERVER_IP"
+          SSH_FLAGS="-6"
+          URL_FORMAT="[$SERVER_IP]"
+        else
+          echo "🌐 Detected IPv4 address: $SERVER_IP"
+          SSH_FLAGS=""
+          URL_FORMAT="$SERVER_IP"
+        fi
         # Create deployment script
         cat > deploy_remote.sh << 'EOF'
         #!/bin/bash
@@ -56,8 +66,8 @@ jobs:
         EOF
         
         # Copy and execute deployment script on server
-        sshpass -p "$SERVER_PASSWORD" scp -o StrictHostKeyChecking=no deploy_remote.sh $SERVER_USER@$SERVER_IP:/tmp/
-        sshpass -p "$SERVER_PASSWORD" ssh -o StrictHostKeyChecking=no $SERVER_USER@$SERVER_IP 'chmod +x /tmp/deploy_remote.sh && /tmp/deploy_remote.sh'
+        sshpass -p "$SERVER_PASSWORD" scp -o StrictHostKeyChecking=no $SSH_FLAGS deploy_remote.sh $SERVER_USER@"$SERVER_IP":/tmp/
+        sshpass -p "$SERVER_PASSWORD" ssh -o StrictHostKeyChecking=no $SSH_FLAGS $SERVER_USER@"$SERVER_IP" 'chmod +x /tmp/deploy_remote.sh && /tmp/deploy_remote.sh'
         
     - name: Health Check
       env:
@@ -65,13 +75,24 @@ jobs:
         SERVER_USER: ${{ secrets.SERVER_USER }}
         SERVER_PASSWORD: ${{ secrets.SERVER_PASSWORD }}
       run: |
+        # Detect IP version and set format
+        if [[ "$SERVER_IP" == *":"* ]]; then
+          echo "🌐 Using IPv6 format for health checks"
+          SSH_FLAGS="-6"
+          URL_FORMAT="[$SERVER_IP]"
+        else
+          echo "🌐 Using IPv4 format for health checks"
+          SSH_FLAGS=""
+          URL_FORMAT="$SERVER_IP"
+        fi
+        
         echo "🔍 Performing health checks..."
         
         # Wait for services to be ready
         sleep 60
         
         # Check if services are running on server
-        sshpass -p "$SERVER_PASSWORD" ssh -o StrictHostKeyChecking=no $SERVER_USER@$SERVER_IP '
+        sshpass -p "$SERVER_PASSWORD" ssh -o StrictHostKeyChecking=no $SSH_FLAGS $SERVER_USER@"$SERVER_IP" '
           echo "📊 Docker container status:"
           docker ps
           
@@ -82,7 +103,7 @@ jobs:
         # Check API health from outside
         echo "🌐 Testing API endpoint..."
         for i in {1..5}; do
-          response=$(curl -s -o /dev/null -w "%{http_code}" http://$SERVER_IP:11434/api/tags || echo "000")
+          response=$(curl -s -o /dev/null -w "%{http_code}" http://$URL_FORMAT:11434/api/tags || echo "000")
           if [ $response -eq 200 ]; then
             echo "✅ Ollama API is healthy (attempt $i/5)"
             break
@@ -99,7 +120,7 @@ jobs:
         # Check WebUI health
         echo "🖥️  Testing Web UI..."
         for i in {1..3}; do
-          response=$(curl -s -o /dev/null -w "%{http_code}" http://$SERVER_IP:8080 || echo "000")
+          response=$(curl -s -o /dev/null -w "%{http_code}" http://$URL_FORMAT:8080 || echo "000")
           if [ $response -eq 200 ]; then
             echo "✅ Web UI is healthy (attempt $i/3)"
             break
@@ -117,10 +138,17 @@ jobs:
       env:
         SERVER_IP: ${{ secrets.SERVER_IP }}
       run: |
+        # Detect IP version for API testing
+        if [[ "$SERVER_IP" == *":"* ]]; then
+          URL_FORMAT="[$SERVER_IP]"
+        else
+          URL_FORMAT="$SERVER_IP"
+        fi
+        
         echo "🧪 Testing API functionality..."
         
         # Test model listing
-        models=$(curl -s http://$SERVER_IP:11434/api/tags | jq -r '.models[].name' 2>/dev/null || echo "")
+        models=$(curl -s http://$URL_FORMAT:11434/api/tags | jq -r '.models[].name' 2>/dev/null || echo "")
         if [ -n "$models" ]; then
           echo "✅ Models available: $models"
         else
@@ -130,7 +158,7 @@ jobs:
         # Test simple generation (if models available)
         if [ -n "$models" ]; then
           echo "🤖 Testing text generation..."
-          curl -s -X POST http://$SERVER_IP:11434/api/generate \
+          curl -s -X POST http://$URL_FORMAT:11434/api/generate \
             -H "Content-Type: application/json" \
             -d '{"model": "qwen2.5:0.5b", "prompt": "Hello", "stream": false}' \
             | jq -r '.response' 2>/dev/null || echo "⚠️  Generation test skipped"
@@ -141,18 +169,25 @@ jobs:
       env:
         SERVER_IP: ${{ secrets.SERVER_IP }}
       run: |
+        # Detect IP version for summary
+        if [[ "$SERVER_IP" == *":"* ]]; then
+          URL_FORMAT="[$SERVER_IP]"
+        else
+          URL_FORMAT="$SERVER_IP"
+        fi
+        
         echo "📋 Deployment Summary:"
         echo "======================================"
         if [ ${{ job.status }} == 'success' ]; then
           echo "🎉 Deployment Status: SUCCESS"
           echo ""
           echo "🌐 Access URLs:"
-          echo "   • Ollama API: http://$SERVER_IP:11434"
-          echo "   • Web UI: http://$SERVER_IP:8080"
+          echo "   • Ollama API: http://$URL_FORMAT:11434"
+          echo "   • Web UI: http://$URL_FORMAT:8080"
           echo ""
           echo "🔗 API Examples:"
-          echo "   • List models: curl http://$SERVER_IP:11434/api/tags"
-          echo "   • Generate text: curl -X POST http://$SERVER_IP:11434/api/generate -H 'Content-Type: application/json' -d '{\"model\":\"qwen2.5:0.5b\",\"prompt\":\"Hello\",\"stream\":false}'"
+          echo "   • List models: curl http://$URL_FORMAT:11434/api/tags"
+          echo "   • Generate text: curl -X POST http://$URL_FORMAT:11434/api/generate -H 'Content-Type: application/json' -d '{\"model\":\"qwen2.5:0.5b\",\"prompt\":\"Hello\",\"stream\":false}'"
         else
           echo "❌ Deployment Status: FAILED"
           echo "Please check the logs above for error details."
