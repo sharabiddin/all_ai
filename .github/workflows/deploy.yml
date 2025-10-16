@@ -112,7 +112,12 @@ jobs:
         
         # Copy files to server via SCP
         echo "📦 Copying project files to server..."
-        sshpass -p "$SERVER_PASSWORD" scp -o StrictHostKeyChecking=no -r ./* "$SERVER_USER@$SERVER_HOST:/opt/ollama-docker/"
+        if [[ "$SERVER_IP" == *":"* ]]; then
+          # For IPv6, SCP needs brackets around the address
+          sshpass -p "$SERVER_PASSWORD" scp -o StrictHostKeyChecking=no -r ./* "$SERVER_USER@[$SERVER_IP]:/opt/ollama-docker/"
+        else
+          sshpass -p "$SERVER_PASSWORD" scp -o StrictHostKeyChecking=no -r ./* "$SERVER_USER@$SERVER_IP:/opt/ollama-docker/"
+        fi
         
         # Deploy on server
         sshpass -p "$SERVER_PASSWORD" ssh -o StrictHostKeyChecking=no "$SERVER_USER@$SERVER_HOST" '
