@@ -47,7 +47,7 @@ services:
       "
 
   ollama-webui:
-    image: openwebui/open-webui:main
+    image: openwebui/open-webui:latest
     container_name: ollama-webui
     restart: unless-stopped
     ports:
