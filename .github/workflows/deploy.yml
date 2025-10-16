@@ -123,10 +123,42 @@ jobs:
         sshpass -p "$SERVER_PASSWORD" ssh -o StrictHostKeyChecking=no "$SERVER_USER@$SERVER_HOST" '
           cd /opt/ollama-docker
           
+          # Install and setup WARP on server for IPv4 connectivity
+          echo "🔧 Setting up WARP on server..."
+          if ! command -v warp-cli &> /dev/null; then
+            curl -fsSL https://pkg.cloudflareclient.com/pubkey.gpg | sudo gpg --yes --dearmor --output /usr/share/keyrings/cloudflare-warp-archive-keyring.gpg
+            echo "deb [arch=amd64 signed-by=/usr/share/keyrings/cloudflare-warp-archive-keyring.gpg] https://pkg.cloudflareclient.com/ $(lsb_release -cs) main" | sudo tee /etc/apt/sources.list.d/cloudflare-client.list
+            sudo apt-get update && sudo apt-get install -y cloudflare-warp
+          fi
+          
+          # Register and connect WARP if not already connected
+          if ! warp-cli status | grep -q "Connected"; then
+            echo "🌐 Connecting to WARP..."
+            sudo systemctl start warp-svc
+            sudo systemctl enable warp-svc
+            sleep 5
+            warp-cli registration new || echo "Registration may already exist"
+            expect -c "
+            set timeout 30
+            spawn warp-cli connect
+            expect {
+              \"Do you want to continue?\" { send \"y\r\"; exp_continue }
+              \"Terms of Service\" { send \"y\r\"; exp_continue }
+              \"Privacy Policy\" { send \"y\r\"; exp_continue }
+              eof
+            }
+            " || echo "WARP connection attempt completed"
+            sleep 10
+          fi
+          
+          # Test connectivity
+          echo "🧪 Testing connectivity..."
+          curl -s --connect-timeout 5 https://registry.ollama.ai || echo "Registry still unreachable"
+          
           # Stop any existing containers
           docker-compose down || true
           
-          # Start services
+          # Start services with model downloader
           docker-compose up -d
           
           echo "✅ Deployment completed"
