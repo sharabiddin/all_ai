@@ -23,7 +23,15 @@ jobs:
         # Register and connect WARP
         echo "🔧 Setting up WARP..."
         warp-cli registration new
-        echo "y" | warp-cli connect
+        
+        # Accept TOS and connect using expect
+        sudo apt-get install -y expect
+        expect -c "
+        spawn warp-cli connect
+        expect \"Do you want to continue?\"
+        send \"y\r\"
+        expect eof
+        "
         
         # Wait for connection
         sleep 10
